@@ -1,0 +1,20 @@
+.ai-search-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #5b6ef5;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ai-search-link:hover {
+  color: #4f56d8;
+}
+
+.ai-search-link:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

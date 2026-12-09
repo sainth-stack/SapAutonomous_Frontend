@@ -25,6 +25,7 @@ const SearchModal = ({
   description,
   ticketId,
   identifierLabel = 'Ticket ID',
+  modalTitle = 'AI Search',
 }) => {
   const [results, setResults] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -34,7 +35,7 @@ const SearchModal = ({
 
   useEffect(() => {
     if (isOpen) {
-      const fetchKey = String(ticketId ?? '');
+      const fetchKey = `${String(ticketId ?? '')}|${String(description ?? '').slice(0, 120)}`;
       if (fetchKey !== lastFetchKey.current || !hasFetchedRef.current) {
         lastFetchKey.current = fetchKey;
         hasFetchedRef.current = true;
@@ -56,7 +57,7 @@ const SearchModal = ({
 
     const queryText = String(description ?? '').trim();
     if (!queryText) {
-      setError('No text available for this IDOC.');
+      setError('No text available for AI Search.');
       setIsLoading(false);
       return;
     }
@@ -83,7 +84,7 @@ const SearchModal = ({
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div>
-            <h2 className="modal-title">AI Power Search</h2>
+            <h2 className="modal-title">{modalTitle}</h2>
           </div>
           <button type="button" onClick={onClose} className="modal-close-button" aria-label="Close">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

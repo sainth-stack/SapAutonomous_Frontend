@@ -339,3 +339,11 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+.sim-ai-search-bar {
+  margin-bottom: 0.65rem;
+}
+
+.sim-ai-search-cell {
+  white-space: nowrap;
+}

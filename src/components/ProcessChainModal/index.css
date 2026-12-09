@@ -1,0 +1,113 @@
+.process-chain-modal {
+  max-width: 520px;
+}
+
+.process-chain-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.process-chain-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 14px 16px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.process-chain-summary-row {
+  display: grid;
+  grid-template-columns: minmax(0, 11rem) 1fr;
+  gap: 0.75rem;
+  align-items: baseline;
+  font-size: 0.875rem;
+}
+
+.process-chain-summary-label {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.process-chain-summary-value {
+  color: #0f172a;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.process-chain-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8125rem;
+}
+
+.process-chain-table-wrap {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.process-chain-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.process-chain-table thead {
+  background: #f1f5f9;
+}
+
+.process-chain-table th {
+  text-align: left;
+  padding: 10px 14px;
+  font-weight: 600;
+  color: #334155;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.process-chain-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #0f172a;
+}
+
+.process-chain-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.process-chain-status {
+  font-weight: 600;
+}
+
+.process-chain-status--success,
+.process-chain-summary-value.process-chain-status--success {
+  color: #15803d;
+}
+
+.process-chain-status--failure,
+.process-chain-summary-value.process-chain-status--failure {
+  color: #dc2626;
+}
+
+.process-chain-status--running,
+.process-chain-summary-value.process-chain-status--running {
+  color: #b45309;
+}
+
+.job-name-chain-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: #4f46e5;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.job-name-chain-link:hover {
+  color: #4338ca;
+}

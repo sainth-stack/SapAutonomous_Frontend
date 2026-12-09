@@ -1,6 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import { baseURL } from '../../const';
+import SearchModal from '../../components/SearchModal';
+import AiSearchLink from '../../components/AiSearchLink';
+import { buildSapEntityRowAiQuery } from '../../utils/aiSearchQueries';
 import './index.css';
 
 // Format SAP OData date values (/Date(ts)/ or ISO string)
@@ -23,7 +26,13 @@ const humanizeColumn = (col) =>
 
 const HIDDEN_COLS = ['__metadata', 'url_used', 'intent_debug'];
 
-const SapTable = ({ data }) => {
+const stripHtml = (html) =>
+    String(html ?? '')
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+const SapTable = ({ data, onRowAiSearch }) => {
     const d = data?.response?.d;
     const results = Array.isArray(d?.results)
         ? d.results
@@ -44,6 +53,7 @@ const SapTable = ({ data }) => {
                         {columns.map((col) => (
                             <th key={col}>{humanizeColumn(col)}</th>
                         ))}
+                        {onRowAiSearch && <th>AI Search</th>}
                     </tr>
                 </thead>
                 <tbody>
@@ -52,6 +62,11 @@ const SapTable = ({ data }) => {
                             {columns.map((col) => (
                                 <td key={col}>{formatValue(row[col])}</td>
                             ))}
+                            {onRowAiSearch && (
+                                <td>
+                                    <AiSearchLink onClick={() => onRowAiSearch(row)} />
+                                </td>
+                            )}
                         </tr>
                     ))}
                 </tbody>
@@ -69,8 +84,19 @@ const SapJoule = () => {
         },
     ]);
     const [isLoading, setIsLoading] = useState(false);
+    const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
+    const [searchModalDescription, setSearchModalDescription] = useState('');
+    const [searchModalRecordId, setSearchModalRecordId] = useState('');
     const messagesEndRef = useRef(null);
     const inputRef = useRef(null);
+
+    const openRowAiSearch = (row) => {
+        const q = buildSapEntityRowAiQuery(row);
+        const id = row.SalesOrder ?? row.PurchaseOrder ?? '';
+        setSearchModalDescription(q);
+        setSearchModalRecordId(id != null ? String(id) : '');
+        setIsSearchModalOpen(true);
+    };
 
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -128,16 +154,33 @@ const SapJoule = () => {
                             {msg.sapData ? (
                                 <div className="sap-response">
                                     {msg.sapData.friendlyAnswer && (
-                                        <div
-                                            className="sap-friendly-answer"
-                                            dangerouslySetInnerHTML={{
-                                                __html: msg.sapData.friendlyAnswer,
-                                            }}
-                                        />
+                                        <>
+                                            <div
+                                                className="sap-friendly-answer"
+                                                dangerouslySetInnerHTML={{
+                                                    __html: msg.sapData.friendlyAnswer,
+                                                }}
+                                            />
+                                            <div className="sap-ai-search-bar">
+                                                <AiSearchLink
+                                                    label="AI Search this answer"
+                                                    onClick={() => {
+                                                        const text = stripHtml(msg.sapData.friendlyAnswer);
+                                                        setSearchModalDescription(
+                                                            text
+                                                                ? `${text}\n\nSuggest SAP follow-up steps.`
+                                                                : 'Suggest SAP sales order follow-up steps.'
+                                                        );
+                                                        setSearchModalRecordId('');
+                                                        setIsSearchModalOpen(true);
+                                                    }}
+                                                />
+                                            </div>
+                                        </>
                                     )}
                                     {msg.sapData.showTable &&
                                     msg.sapData.response?.d?.results?.length > 0 ? (
-                                        <SapTable data={msg.sapData} />
+                                        <SapTable data={msg.sapData} onRowAiSearch={openRowAiSearch} />
                                     ) : !msg.sapData.friendlyAnswer ? (
                                         <p className="sap-empty">No records found.</p>
                                     ) : null}
@@ -188,6 +231,15 @@ const SapJoule = () => {
                     </button>
                 </form>
             </div>
+
+            <SearchModal
+                isOpen={isSearchModalOpen}
+                onClose={() => setIsSearchModalOpen(false)}
+                description={searchModalDescription}
+                ticketId={searchModalRecordId}
+                identifierLabel="Record ID"
+                modalTitle="AI Search"
+            />
         </div>
     );
 };

@@ -7,11 +7,31 @@
 }
 
 .app-layout-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  text-align: left;
   display: flex;
   align-items: center;
-  padding: 0.75rem 1.5rem;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 56px;
+  padding: 8px 16px 8px 12px;
   background: white;
   border-bottom: 1px solid #e2e8f0;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.app-layout-content {
+  flex: 1;
+  overflow: hidden;
+}
+
+.app-layout-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   flex-shrink: 0;
 }
 
@@ -19,11 +39,11 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 14px;
+  padding: 6px 12px;
   background: #f1f5f9;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: #475569;
   cursor: pointer;
@@ -34,18 +54,6 @@
   background: #e2e8f0;
   border-color: #cbd5e1;
   color: #0f172a;
-}
-
-.app-layout-content {
-  flex: 1;
-  overflow: hidden;
-}
-
-.app-layout-topbar-right {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
 }
 
 .app-layout-user {
@@ -72,4 +80,15 @@
 .app-layout-logout:hover {
   background: #fee2e2;
   border-color: #f87171;
+}
+
+@media (max-width: 640px) {
+  .app-layout-back span,
+  .app-layout-logout span {
+    display: none;
+  }
+
+  .app-layout-topbar {
+    padding-left: 10px;
+  }
 }

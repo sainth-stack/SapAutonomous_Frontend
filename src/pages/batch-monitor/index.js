@@ -6,9 +6,20 @@
  */
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import axios from 'axios';
-import { backgroundJobMonitorFeedURL, configurationJobsURL, configurationGlobalIntervalsURL } from '../../const';
+import {
+  backgroundJobMonitorFeedURL,
+  configurationJobsURL,
+  configurationGlobalIntervalsURL,
+} from '../../const';
 import { parseIntervalToMs } from '../../utils/parseIntervalTime';
+import SearchModal from '../../components/SearchModal';
+import AiSearchLink from '../../components/AiSearchLink';
+import RegenerateBackgroundJobModal from '../../components/RegenerateBackgroundJobModal';
+import ProcessChainModal from '../../components/ProcessChainModal';
+import { buildBackgroundJobAiQuery } from '../../utils/aiSearchQueries';
 import './index.css';
+import '../failed-idoc-monitoring/index.css';
+import '../../components/ProcessChainModal/index.css';
 
 /** Parse OData /Date(ms)/, ISO date string, or epoch number → ms since epoch, or null */
 const parseDateValueToMs = (val) => {
@@ -78,7 +89,8 @@ const getRuntimeSeconds = (row) => {
 
 /** Visible columns for /process-monitor/thanksgiving (requested headers only) */
 const DISPLAY_COLUMNS = [
-  { key: 'JobName', label: 'Jobname' },
+  { key: 'JobName', label: 'Background name' },
+  { key: 'JobCount', label: 'Job count' },
   { key: 'RunTimeSeconds', label: 'Runtime' },
   { key: '_avgRunTime', label: 'Avg run time' },
   { key: '_scheduledStart', label: 'Scheduled start date' },
@@ -116,6 +128,23 @@ const formatJobStatus = (row) => {
   return s;
 };
 
+const isJobFailed = (row) => {
+  const raw = String(row.JobStatus ?? row.jobStatus ?? '').trim().toUpperCase();
+  return raw === 'F' || raw === 'A' || raw === 'FAILED';
+};
+
+const getJobName = (row) => String(row.JobName ?? row.jobName ?? '').trim();
+
+const getJobCount = (row) => String(row.JobCount ?? row.jobCount ?? '').trim();
+
+const getJobRowKey = (row) => {
+  const name = getJobName(row);
+  if (!name) return '';
+  const count = getJobCount(row);
+  const exec = String(row.ExecutionStartDate ?? '');
+  return `${name}|${count}|${exec}`;
+};
+
 const formatDisplayCell = (row, col) => {
   if (col.key === 'JobName') {
     const n = row.JobName ?? row.jobName;
@@ -149,6 +178,12 @@ const BackgroundJobMonitoring = () => {
   const [lastRefreshed, setLastRefreshed] = useState(null);
   const [nextRefresh, setNextRefresh] = useState(null);
   const [configLoaded, setConfigLoaded] = useState(false);
+  const [selectedJobKeys, setSelectedJobKeys] = useState([]);
+  const [isRegenerateModalOpen, setIsRegenerateModalOpen] = useState(false);
+  const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
+  const [searchRow, setSearchRow] = useState(null);
+  const [isProcessChainOpen, setIsProcessChainOpen] = useState(false);
+  const [processChainRow, setProcessChainRow] = useState(null);
 
   const pollIntervalMs = useMemo(
     () => parseIntervalToMs(jobIntervalText, DEFAULT_POLL_MS),
@@ -319,6 +354,71 @@ const BackgroundJobMonitoring = () => {
 
   const formatDateTime = (d) => (d && !isNaN(d.getTime()) ? d.toLocaleString() : '—');
 
+  const pageFailedJobKeys = useMemo(
+    () =>
+      rowsWithStats
+        .filter(isJobFailed)
+        .map(getJobRowKey)
+        .filter(Boolean),
+    [rowsWithStats]
+  );
+
+  const allPageSelected =
+    pageFailedJobKeys.length > 0 &&
+    pageFailedJobKeys.every((key) => selectedJobKeys.includes(key));
+  const somePageSelected =
+    !allPageSelected && pageFailedJobKeys.some((key) => selectedJobKeys.includes(key));
+
+  const handleJobRowSelect = (key) => {
+    if (!key) return;
+    setSelectedJobKeys((prev) =>
+      prev.includes(key) ? prev.filter((x) => x !== key) : [...prev, key]
+    );
+  };
+
+  const handleSelectAllJobs = () => {
+    if (allPageSelected) {
+      setSelectedJobKeys((prev) => prev.filter((key) => !pageFailedJobKeys.includes(key)));
+    } else {
+      setSelectedJobKeys((prev) => {
+        const next = [...prev];
+        pageFailedJobKeys.forEach((key) => {
+          if (!next.includes(key)) next.push(key);
+        });
+        return next;
+      });
+    }
+  };
+
+  const selectedFailedJobsForRerun = useMemo(() => {
+    const map = new Map();
+    rowsWithStats.forEach((row) => {
+      if (!isJobFailed(row)) return;
+      const key = getJobRowKey(row);
+      if (key && selectedJobKeys.includes(key)) {
+        map.set(key, { jobName: getJobName(row), jobCount: getJobCount(row) });
+      }
+    });
+    return Array.from(map.values());
+  }, [rowsWithStats, selectedJobKeys]);
+
+  const handleRerunSelected = () => {
+    if (selectedFailedJobsForRerun.length === 0) return;
+    setIsRegenerateModalOpen(true);
+  };
+
+  const handleAiSearchClick = (row) => {
+    setSearchRow(row);
+    setIsSearchModalOpen(true);
+  };
+
+  const handleFailedJobNameClick = (row) => {
+    setProcessChainRow(row);
+    setIsProcessChainOpen(true);
+  };
+
+  const totalColumns = DISPLAY_COLUMNS.length + 2;
+
   return (
     <div className="batch-monitor-page">
       <header className="batch-monitor-header">
@@ -359,6 +459,30 @@ const BackgroundJobMonitoring = () => {
         </div>
       )}
 
+      <div className="failed-idoc-table-toolbar">
+        <div className="failed-idoc-toolbar-actions" style={{ marginLeft: 'auto' }}>
+          {selectedFailedJobsForRerun.length > 0 && (
+            <span className="failed-idoc-selection-pill">
+              {selectedFailedJobsForRerun.length} failed job
+              {selectedFailedJobsForRerun.length === 1 ? '' : 's'} selected
+            </span>
+          )}
+          <button
+            type="button"
+            className="failed-idoc-retrigger-btn"
+            onClick={handleRerunSelected}
+            disabled={loading || selectedFailedJobsForRerun.length === 0}
+            title={
+              selectedJobKeys.length > 0 && selectedFailedJobsForRerun.length === 0
+                ? 'Only failed jobs can be re-run'
+                : undefined
+            }
+          >
+            Re run background job
+          </button>
+        </div>
+      </div>
+
       <div className="chart-container table-container">
         {loading ? (
           <div className="loading-container">
@@ -377,32 +501,158 @@ const BackgroundJobMonitoring = () => {
             <table className="job-monitor-table">
               <thead>
                 <tr>
+                  <th className="failed-idoc-select-th" scope="col">
+                    <div className="failed-idoc-select-cell-inner">
+                      <label className="failed-idoc-checkbox-label">
+                        <input
+                          type="checkbox"
+                          className="failed-idoc-row-checkbox"
+                          checked={allPageSelected}
+                          ref={(el) => {
+                            if (el) el.indeterminate = somePageSelected;
+                          }}
+                          onChange={handleSelectAllJobs}
+                          disabled={loading || pageFailedJobKeys.length === 0}
+                          aria-label="Select all failed jobs on this page"
+                        />
+                        <span
+                          className="failed-idoc-checkbox-custom failed-idoc-checkbox-custom--header"
+                          aria-hidden="true"
+                        >
+                          <svg viewBox="0 0 12 10" fill="none" className="failed-idoc-checkbox-icon">
+                            <path
+                              d="M1 5.5L4.5 9L11 1"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        </span>
+                      </label>
+                    </div>
+                  </th>
                   {DISPLAY_COLUMNS.map((col) => (
                     <th key={col.key}>{col.label}</th>
                   ))}
+                  <th className="failed-idoc-action-th">AI Search</th>
                 </tr>
               </thead>
               <tbody>
                 {rowsWithStats.length === 0 ? (
                   <tr>
-                    <td colSpan={DISPLAY_COLUMNS.length} className="empty-cell">
+                    <td colSpan={totalColumns} className="empty-cell">
                       No data
                     </td>
                   </tr>
                 ) : (
-                  rowsWithStats.map((row, idx) => (
-                    <tr key={idx} className={row._exceedsTolerance ? 'row-exceeds' : ''}>
-                      {DISPLAY_COLUMNS.map((col) => (
-                        <td key={col.key}>{formatDisplayCell(row, col)}</td>
-                      ))}
-                    </tr>
-                  ))
+                  rowsWithStats.map((row, idx) => {
+                    const rowKey = getJobRowKey(row);
+                    const failed = isJobFailed(row);
+                    const isSelected = rowKey && selectedJobKeys.includes(rowKey);
+                    return (
+                      <tr
+                        key={rowKey || idx}
+                        className={[
+                          row._exceedsTolerance ? 'row-exceeds' : '',
+                          isJobFailed(row) ? 'row-failed' : '',
+                          isSelected ? 'failed-idoc-row-selected' : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
+                      >
+                        <td className="failed-idoc-select-cell">
+                          {rowKey ? (
+                            <div className="failed-idoc-select-cell-inner">
+                              <label
+                                className={`failed-idoc-checkbox-label${!failed ? ' failed-idoc-checkbox-label--disabled' : ''}`}
+                                title={!failed ? 'Only failed jobs can be selected for re-run' : undefined}
+                              >
+                                <input
+                                  type="checkbox"
+                                  className="failed-idoc-row-checkbox"
+                                  checked={isSelected}
+                                  onChange={() => failed && handleJobRowSelect(rowKey)}
+                                  disabled={!failed}
+                                  aria-label={`Select failed job ${getJobName(row)}`}
+                                />
+                                <span className="failed-idoc-checkbox-custom" aria-hidden="true">
+                                  <svg viewBox="0 0 12 10" fill="none" className="failed-idoc-checkbox-icon">
+                                    <path
+                                      d="M1 5.5L4.5 9L11 1"
+                                      stroke="currentColor"
+                                      strokeWidth="2"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                    />
+                                  </svg>
+                                </span>
+                              </label>
+                            </div>
+                          ) : (
+                            <span className="failed-idoc-select-empty">—</span>
+                          )}
+                        </td>
+                        {DISPLAY_COLUMNS.map((col) => (
+                          <td key={col.key}>
+                            {col.key === 'JobName' && failed ? (
+                              <button
+                                type="button"
+                                className="job-name-chain-link"
+                                onClick={() => handleFailedJobNameClick(row)}
+                                title="View process chain"
+                              >
+                                {formatDisplayCell(row, col)}
+                              </button>
+                            ) : (
+                              formatDisplayCell(row, col)
+                            )}
+                          </td>
+                        ))}
+                        <td className="failed-idoc-action-cell">
+                          <AiSearchLink onClick={() => handleAiSearchClick(row)} />
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </div>
         )}
       </div>
+
+      {searchRow && (
+        <SearchModal
+          isOpen={isSearchModalOpen}
+          onClose={() => {
+            setIsSearchModalOpen(false);
+            setSearchRow(null);
+          }}
+          description={buildBackgroundJobAiQuery(searchRow)}
+          ticketId={getJobName(searchRow)}
+          identifierLabel="Background name"
+          modalTitle="AI Search"
+        />
+      )}
+
+      {isRegenerateModalOpen && selectedFailedJobsForRerun.length > 0 && (
+        <RegenerateBackgroundJobModal
+          isOpen={isRegenerateModalOpen}
+          onClose={() => setIsRegenerateModalOpen(false)}
+          jobs={selectedFailedJobsForRerun}
+        />
+      )}
+
+      <ProcessChainModal
+        isOpen={isProcessChainOpen}
+        onClose={() => {
+          setIsProcessChainOpen(false);
+          setProcessChainRow(null);
+        }}
+        jobRow={processChainRow}
+        allRows={data}
+      />
     </div>
   );
 };

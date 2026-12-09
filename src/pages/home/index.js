@@ -1,6 +1,8 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MdSpeed, MdSmartToy, MdErrorOutline, MdManageSearch, MdArrowForward } from 'react-icons/md';
+import { MdSpeed, MdSmartToy, MdErrorOutline, MdManageSearch, MdArrowForward, MdLogout } from 'react-icons/md';
+import { BrandLogo } from '../../components/BrandLogo/BrandLogo';
+import { clearAuthSession, getStoredUser } from '../../utils/authSession';
 import './index.css';
 
 const CARDS = [
@@ -40,9 +42,26 @@ const CARDS = [
 
 const Home = () => {
   const navigate = useNavigate();
+  const user = getStoredUser();
+
+  const handleLogout = () => {
+    clearAuthSession();
+    navigate('/login', { replace: true });
+  };
 
   return (
     <div className="home-page">
+      <header className="home-topbar">
+        <BrandLogo size="md" linkToHome={false} />
+        <div className="home-topbar-right">
+          {user?.name && <span className="home-topbar-user">{user.name}</span>}
+          <button type="button" className="home-topbar-logout" onClick={handleLogout}>
+            <MdLogout size={16} />
+            <span>Sign out</span>
+          </button>
+        </div>
+      </header>
+
       <div className="home-header">
         <h1 className="home-title">SAP Autonomous</h1>
         <p className="home-subtitle">Select a module to get started</p>

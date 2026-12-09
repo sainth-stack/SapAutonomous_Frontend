@@ -1,5 +1,8 @@
 import React, { useState, useCallback, useMemo, useEffect } from "react";
 import { userActivityURL } from "../../../const";
+import SearchModal from "../../../components/SearchModal";
+import AiSearchLink from "../../../components/AiSearchLink";
+import { buildLogAiQuery } from "../../../utils/aiSearchQueries";
 import "../common.css";
 import "./index.css";
 
@@ -98,6 +101,8 @@ const AdminLogs = () => {
   // Filters
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
+  const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
+  const [searchModalDescription, setSearchModalDescription] = useState("");
 
   const fetchLogs = useCallback(async () => {
     if (!fromDate || !toDate) {
@@ -257,6 +262,7 @@ const AdminLogs = () => {
                   <th>User</th>
                   <th>Type</th>
                   <th>Content</th>
+                  <th>AI Search</th>
                 </tr>
               </thead>
               <tbody>
@@ -274,6 +280,14 @@ const AdminLogs = () => {
                         <span className={badge.className}>{badge.label}</span>
                       </td>
                       <td className="logs-td-content">{row.content || row.raw || "—"}</td>
+                      <td className="logs-td-ai-search">
+                        <AiSearchLink
+                          onClick={() => {
+                            setSearchModalDescription(buildLogAiQuery(row));
+                            setIsSearchModalOpen(true);
+                          }}
+                        />
+                      </td>
                     </tr>
                   );
                 })}
@@ -288,6 +302,13 @@ const AdminLogs = () => {
             <p>Select a date range and click <strong>Load Logs</strong> to view activity.</p>
           </div>
         )}
+
+        <SearchModal
+          isOpen={isSearchModalOpen}
+          onClose={() => setIsSearchModalOpen(false)}
+          description={searchModalDescription}
+          modalTitle="AI Search"
+        />
       </div>
     </div>
   );

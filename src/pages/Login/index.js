@@ -58,6 +58,13 @@ export function Login() {
 
   return (
     <div className="login-container-centered">
+      <div className="login-brand-corner">
+        <img
+          src={`${process.env.PUBLIC_URL}/brand-logo.png`}
+          alt="SAP Autonomous"
+          className="login-brand-logo"
+        />
+      </div>
       <div className="login-form-panel-centered">
         <div className="login-form-wrapper">
           <div className="login-form">

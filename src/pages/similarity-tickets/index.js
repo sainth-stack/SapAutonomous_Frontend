@@ -2,6 +2,12 @@ import React, { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import ReactMarkdown from 'react-markdown';
 import { similarityTicketsQueryURL } from '../../const';
+import SearchModal from '../../components/SearchModal';
+import AiSearchLink from '../../components/AiSearchLink';
+import {
+  buildSimilarityBotAiQuery,
+  buildSimilarityTicketRowAiQuery,
+} from '../../utils/aiSearchQueries';
 import './index.css';
 
 const INITIAL_MESSAGE =
@@ -33,7 +39,7 @@ const GROUP_LABELS = {
 
 const priorityClass = (p) => `sim-priority sim-priority-${String(p || '').toLowerCase()}`;
 
-const TicketTable = ({ tickets }) => (
+const TicketTable = ({ tickets, onAiSearchRow }) => (
   <div className="sim-table-wrap">
     <table className="sim-table">
       <thead>
@@ -43,6 +49,7 @@ const TicketTable = ({ tickets }) => (
           <th>Ticket ID</th>
           <th>Priority</th>
           <th>Ticket Description</th>
+          <th>AI Search</th>
         </tr>
       </thead>
       <tbody>
@@ -55,6 +62,9 @@ const TicketTable = ({ tickets }) => (
               <span className={priorityClass(t.priority)}>{t.priority}</span>
             </td>
             <td className="sim-desc">{t.description}</td>
+            <td className="sim-ai-search-cell">
+              <AiSearchLink onClick={() => onAiSearchRow?.(t)} />
+            </td>
           </tr>
         ))}
       </tbody>
@@ -108,10 +118,15 @@ const StatsTable = ({ stats }) => {
   );
 };
 
-const BotResponse = ({ data }) => {
+const BotResponse = ({ data, onAiSearch, onAiSearchRow }) => {
   const hasSections = data.sections && Object.keys(data.sections).length > 0;
   return (
     <div className="sim-response">
+      {onAiSearch && (
+        <div className="sim-ai-search-bar">
+          <AiSearchLink onClick={onAiSearch} label="AI Search this answer" />
+        </div>
+      )}
       {data.note && <p className="sim-note">{data.note}</p>}
 
       {hasSections ? (
@@ -148,7 +163,7 @@ const BotResponse = ({ data }) => {
       {data.intent === 'browse' && data.tickets?.length > 0 && (
         <div className="sim-section">
           <div className="sim-section-label">Tickets ({data.tickets.length}):</div>
-          <TicketTable tickets={data.tickets} />
+          <TicketTable tickets={data.tickets} onAiSearchRow={onAiSearchRow} />
         </div>
       )}
     </div>
@@ -159,8 +174,17 @@ const SimilarityTickets = () => {
   const [message, setMessage] = useState('');
   const [messages, setMessages] = useState([{ type: 'bot', text: INITIAL_MESSAGE }]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
+  const [searchModalDescription, setSearchModalDescription] = useState('');
+  const [searchModalTicketId, setSearchModalTicketId] = useState('');
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+
+  const openAiSearch = (description, ticketId = '') => {
+    setSearchModalDescription(description);
+    setSearchModalTicketId(ticketId);
+    setIsSearchModalOpen(true);
+  };
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -180,7 +204,7 @@ const SimilarityTickets = () => {
 
     try {
       const { data } = await axios.post(similarityTicketsQueryURL, { query: trimmed });
-      setMessages((prev) => [...prev, { type: 'bot', data }]);
+      setMessages((prev) => [...prev, { type: 'bot', data, userQuery: trimmed }]);
     } catch (err) {
       const detail = err?.response?.data?.detail;
       const text =
@@ -215,7 +239,15 @@ const SimilarityTickets = () => {
           {messages.map((msg, idx) => (
             <div key={idx} className={`sim-msg ${msg.type}${msg.isError ? ' error' : ''}`}>
               {msg.data ? (
-                <BotResponse data={msg.data} />
+                <BotResponse
+                  data={msg.data}
+                  onAiSearch={() =>
+                    openAiSearch(buildSimilarityBotAiQuery(msg.data, msg.userQuery))
+                  }
+                  onAiSearchRow={(t) =>
+                    openAiSearch(buildSimilarityTicketRowAiQuery(t), t.ticket_id)
+                  }
+                />
               ) : (
                 <span className="sim-text">{msg.text}</span>
               )}
@@ -260,6 +292,15 @@ const SimilarityTickets = () => {
           </button>
         </form>
       </div>
+
+      <SearchModal
+        isOpen={isSearchModalOpen}
+        onClose={() => setIsSearchModalOpen(false)}
+        description={searchModalDescription}
+        ticketId={searchModalTicketId}
+        identifierLabel="Ticket ID"
+        modalTitle="AI Search"
+      />
     </div>
   );
 };

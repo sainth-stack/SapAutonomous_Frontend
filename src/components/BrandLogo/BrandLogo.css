@@ -1,0 +1,33 @@
+.brand-logo-btn {
+  display: block;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  line-height: 0;
+  border-radius: 6px;
+}
+
+.brand-logo-btn:hover {
+  opacity: 0.88;
+}
+
+.brand-logo-wrap {
+  line-height: 0;
+}
+
+.brand-logo-img {
+  display: block;
+  object-fit: contain;
+}
+
+.brand-logo-img--md {
+  width: 44px;
+  height: 44px;
+}
+
+.brand-logo-img--sm {
+  width: 36px;
+  height: 36px;
+}

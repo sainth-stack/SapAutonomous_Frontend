@@ -248,6 +248,10 @@
   color: #64748b;
 }
 
+.logs-td-ai-search {
+  white-space: nowrap;
+}
+
 @media (max-width: 768px) {
   .logs-filter-bar {
     flex-direction: column;

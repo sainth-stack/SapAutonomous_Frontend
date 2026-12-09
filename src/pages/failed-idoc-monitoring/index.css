@@ -342,6 +342,20 @@
   flex-shrink: 0;
 }
 
+.failed-idoc-checkbox-label--disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.failed-idoc-checkbox-label--disabled:hover .failed-idoc-checkbox-custom {
+  border-color: #cbd5e1;
+  box-shadow: none;
+}
+
+.failed-idoc-row-checkbox:disabled {
+  cursor: not-allowed;
+}
+
 .failed-idoc-row-checkbox {
   position: absolute;
   inset: 0;

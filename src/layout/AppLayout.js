@@ -1,6 +1,7 @@
 import React from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import { MdArrowBack, MdLogout } from 'react-icons/md';
+import { BrandLogo } from '../components/BrandLogo/BrandLogo';
 import { clearAuthSession, getStoredUser } from '../utils/authSession';
 import './AppLayout.css';
 
@@ -15,18 +16,19 @@ export function AppLayout() {
 
   return (
     <div className="app-layout">
-      <div className="app-layout-topbar">
-        <button
-          type="button"
-          className="app-layout-back"
-          onClick={() => navigate('/')}
-          aria-label="Back to home"
-        >
-          <MdArrowBack size={18} />
-          <span>Back</span>
-        </button>
+      <header className="app-layout-topbar">
+        <BrandLogo size="md" />
 
         <div className="app-layout-topbar-right">
+          <button
+            type="button"
+            className="app-layout-back"
+            onClick={() => navigate('/')}
+            aria-label="Back to home"
+          >
+            <MdArrowBack size={18} />
+            <span>Back</span>
+          </button>
           {user?.name && (
             <span className="app-layout-user">{user.name}</span>
           )}
@@ -40,7 +42,7 @@ export function AppLayout() {
             <span>Sign out</span>
           </button>
         </div>
-      </div>
+      </header>
       <div className="app-layout-content">
         <Outlet />
       </div>

@@ -11,6 +11,8 @@ import {
 } from '../../const';
 import { parseIntervalToMs } from '../../utils/parseIntervalTime';
 import SearchModal from '../../components/SearchModal';
+import AiSearchLink from '../../components/AiSearchLink';
+import { buildFailedIdocAiQuery } from '../../utils/aiSearchQueries';
 import RetriggerIdocModal from '../../components/RetriggerIdocModal';
 import FailedIdocFilters from './FailedIdocFilters';
 import FailedIdocPagination from './FailedIdocPagination';
@@ -504,7 +506,7 @@ const FailedIdocMonitoring = () => {
                       </span>
                     </th>
                   ))}
-                  <th className="failed-idoc-action-th">Power Search</th>
+                  <th className="failed-idoc-action-th">AI Search</th>
                 </tr>
               </thead>
               <tbody>
@@ -566,17 +568,7 @@ const FailedIdocMonitoring = () => {
                         <td key={col.key}>{formatDisplayCell(row, col)}</td>
                       ))}
                       <td className="failed-idoc-action-cell">
-                        {row.status_text != null && String(row.status_text).trim() !== '' ? (
-                          <button
-                            type="button"
-                            onClick={() => handlePowerSearchClick(row)}
-                            className="failed-idoc-power-search-link"
-                          >
-                            Click here
-                          </button>
-                        ) : (
-                          '—'
-                        )}
+                        <AiSearchLink onClick={() => handlePowerSearchClick(row)} />
                       </td>
                     </tr>
                     );
@@ -592,9 +584,10 @@ const FailedIdocMonitoring = () => {
         <SearchModal
           isOpen={isModalOpen}
           onClose={handleCloseModal}
-          description={String(selectedRow.status_text ?? '')}
+          description={buildFailedIdocAiQuery(selectedRow)}
           ticketId={selectedRow.idoc_number}
           identifierLabel="IDOC Number"
+          modalTitle="AI Search"
         />
       )}
 
