@@ -164,7 +164,7 @@ const RegenerateBackgroundJobModal = ({ isOpen, onClose, jobs }) => {
                     </p>
                   )}
                   <div className="retrigger-detail-card">
-                    <span className="retrigger-detail-label">Job name</span>
+                    <span className="retrigger-detail-label">Program name</span>
                     <span className="retrigger-detail-value retrigger-detail-value--mono">
                       {entry.JobName || '—'}
                     </span>

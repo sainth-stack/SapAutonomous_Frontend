@@ -15,8 +15,12 @@ import { parseIntervalToMs } from '../../utils/parseIntervalTime';
 import SearchModal from '../../components/SearchModal';
 import AiSearchLink from '../../components/AiSearchLink';
 import RegenerateBackgroundJobModal from '../../components/RegenerateBackgroundJobModal';
-import ProcessChainModal from '../../components/ProcessChainModal';
 import { buildBackgroundJobAiQuery } from '../../utils/aiSearchQueries';
+import {
+  buildProcessChainChildRows,
+  getJobFrequency,
+  toProcessChainStatusLabel,
+} from '../../utils/processChain';
 import './index.css';
 import '../failed-idoc-monitoring/index.css';
 import '../../components/ProcessChainModal/index.css';
@@ -90,6 +94,7 @@ const getRuntimeSeconds = (row) => {
 /** Visible columns for /process-monitor/thanksgiving (requested headers only) */
 const DISPLAY_COLUMNS = [
   { key: 'JobName', label: 'Background name' },
+  { key: '_frequency', label: 'Frequency' },
   { key: 'JobCount', label: 'Job count' },
   { key: 'RunTimeSeconds', label: 'Runtime' },
   { key: '_avgRunTime', label: 'Avg run time' },
@@ -122,10 +127,9 @@ const formatExecutionStart = (row) => {
 const formatJobStatus = (row) => {
   const raw = row.JobStatus ?? row.jobStatus;
   if (raw == null || raw === '') return '—';
-  const s = String(raw).trim();
-  if (s.toUpperCase() === 'F') return 'Failed';
-  if (s.toUpperCase() === 'A') return 'Failed';
-  return s;
+  const label = toProcessChainStatusLabel(raw);
+  if (label === 'Failure') return 'Failed';
+  return label;
 };
 
 const isJobFailed = (row) => {
@@ -150,6 +154,7 @@ const formatDisplayCell = (row, col) => {
     const n = row.JobName ?? row.jobName;
     return n != null && String(n).trim() !== '' ? String(n) : '—';
   }
+  if (col.key === '_frequency') return getJobFrequency(getJobName(row)) || 'Daily';
   if (col.key === '_avgRunTime') {
     return typeof row._avgRunTime === 'number' ? `${row._avgRunTime.toFixed(2)}s` : '—';
   }
@@ -182,8 +187,7 @@ const BackgroundJobMonitoring = () => {
   const [isRegenerateModalOpen, setIsRegenerateModalOpen] = useState(false);
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [searchRow, setSearchRow] = useState(null);
-  const [isProcessChainOpen, setIsProcessChainOpen] = useState(false);
-  const [processChainRow, setProcessChainRow] = useState(null);
+  const [expandedJobKeys, setExpandedJobKeys] = useState([]);
 
   const pollIntervalMs = useMemo(
     () => parseIntervalToMs(jobIntervalText, DEFAULT_POLL_MS),
@@ -412,12 +416,23 @@ const BackgroundJobMonitoring = () => {
     setIsSearchModalOpen(true);
   };
 
-  const handleFailedJobNameClick = (row) => {
-    setProcessChainRow(row);
-    setIsProcessChainOpen(true);
+  const handleToggleJobExpand = (key) => {
+    if (!key) return;
+    setExpandedJobKeys((prev) =>
+      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
+    );
   };
 
-  const totalColumns = DISPLAY_COLUMNS.length + 2;
+  const totalColumns = DISPLAY_COLUMNS.length + 3;
+
+  const childStatusClass = (status) => {
+    const value = String(status).toLowerCase();
+    if (value === 'success') return 'job-child-status--success';
+    if (value === 'failed' || value === 'failure') return 'job-child-status--failure';
+    if (value === 'start') return 'job-child-status--start';
+    if (value === 'running') return 'job-child-status--running';
+    return '';
+  };
 
   return (
     <div className="batch-monitor-page">
@@ -532,6 +547,7 @@ const BackgroundJobMonitoring = () => {
                       </label>
                     </div>
                   </th>
+                  <th className="job-expand-th" scope="col" aria-label="Expand process chain" />
                   {DISPLAY_COLUMNS.map((col) => (
                     <th key={col.key}>{col.label}</th>
                   ))}
@@ -547,72 +563,135 @@ const BackgroundJobMonitoring = () => {
                   </tr>
                 ) : (
                   rowsWithStats.map((row, idx) => {
-                    const rowKey = getJobRowKey(row);
+                    const rowKey = getJobRowKey(row) || `row-${idx}`;
                     const failed = isJobFailed(row);
                     const isSelected = rowKey && selectedJobKeys.includes(rowKey);
+                    const isExpanded = expandedJobKeys.includes(rowKey);
+                    const childRows = isExpanded ? buildProcessChainChildRows(row) : [];
                     return (
-                      <tr
-                        key={rowKey || idx}
-                        className={[
-                          row._exceedsTolerance ? 'row-exceeds' : '',
-                          isJobFailed(row) ? 'row-failed' : '',
-                          isSelected ? 'failed-idoc-row-selected' : '',
-                        ]
-                          .filter(Boolean)
-                          .join(' ')}
-                      >
-                        <td className="failed-idoc-select-cell">
-                          {rowKey ? (
-                            <div className="failed-idoc-select-cell-inner">
-                              <label
-                                className={`failed-idoc-checkbox-label${!failed ? ' failed-idoc-checkbox-label--disabled' : ''}`}
-                                title={!failed ? 'Only failed jobs can be selected for re-run' : undefined}
-                              >
-                                <input
-                                  type="checkbox"
-                                  className="failed-idoc-row-checkbox"
-                                  checked={isSelected}
-                                  onChange={() => failed && handleJobRowSelect(rowKey)}
-                                  disabled={!failed}
-                                  aria-label={`Select failed job ${getJobName(row)}`}
-                                />
-                                <span className="failed-idoc-checkbox-custom" aria-hidden="true">
-                                  <svg viewBox="0 0 12 10" fill="none" className="failed-idoc-checkbox-icon">
-                                    <path
-                                      d="M1 5.5L4.5 9L11 1"
-                                      stroke="currentColor"
-                                      strokeWidth="2"
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                    />
-                                  </svg>
-                                </span>
-                              </label>
-                            </div>
-                          ) : (
-                            <span className="failed-idoc-select-empty">—</span>
-                          )}
-                        </td>
-                        {DISPLAY_COLUMNS.map((col) => (
-                          <td key={col.key}>
-                            {col.key === 'JobName' && failed ? (
-                              <button
-                                type="button"
-                                className="job-name-chain-link"
-                                onClick={() => handleFailedJobNameClick(row)}
-                                title="View process chain"
-                              >
-                                {formatDisplayCell(row, col)}
-                              </button>
+                      <React.Fragment key={rowKey}>
+                        <tr
+                          className={[
+                            row._exceedsTolerance ? 'row-exceeds' : '',
+                            isJobFailed(row) ? 'row-failed' : '',
+                            isSelected ? 'failed-idoc-row-selected' : '',
+                            isExpanded ? 'job-row-expanded' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                        >
+                          <td className="failed-idoc-select-cell">
+                            {getJobRowKey(row) ? (
+                              <div className="failed-idoc-select-cell-inner">
+                                <label
+                                  className={`failed-idoc-checkbox-label${!failed ? ' failed-idoc-checkbox-label--disabled' : ''}`}
+                                  title={!failed ? 'Only failed jobs can be selected for re-run' : undefined}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    className="failed-idoc-row-checkbox"
+                                    checked={isSelected}
+                                    onChange={() => failed && handleJobRowSelect(rowKey)}
+                                    disabled={!failed}
+                                    aria-label={`Select failed job ${getJobName(row)}`}
+                                  />
+                                  <span className="failed-idoc-checkbox-custom" aria-hidden="true">
+                                    <svg viewBox="0 0 12 10" fill="none" className="failed-idoc-checkbox-icon">
+                                      <path
+                                        d="M1 5.5L4.5 9L11 1"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                      />
+                                    </svg>
+                                  </span>
+                                </label>
+                              </div>
                             ) : (
-                              formatDisplayCell(row, col)
+                              <span className="failed-idoc-select-empty">—</span>
                             )}
                           </td>
-                        ))}
-                        <td className="failed-idoc-action-cell">
-                          <AiSearchLink onClick={() => handleAiSearchClick(row)} />
-                        </td>
-                      </tr>
+                          <td className="job-expand-cell">
+                            <button
+                              type="button"
+                              className={`job-expand-btn${isExpanded ? ' job-expand-btn--open' : ''}`}
+                              onClick={() => handleToggleJobExpand(rowKey)}
+                              aria-expanded={isExpanded}
+                              aria-label={`${isExpanded ? 'Collapse' : 'Expand'} process chain for ${getJobName(row)}`}
+                            >
+                              <svg viewBox="0 0 16 16" className="job-expand-icon" aria-hidden="true">
+                                <path
+                                  d="M6 3.5 11 8 6 12.5"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="1.8"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                />
+                              </svg>
+                            </button>
+                          </td>
+                          {DISPLAY_COLUMNS.map((col) => (
+                            <td key={col.key}>
+                              {col.key === 'JobName' && getJobName(row) ? (
+                                <button
+                                  type="button"
+                                  className="job-name-chain-link"
+                                  onClick={() => handleToggleJobExpand(rowKey)}
+                                  title="Show process chain"
+                                >
+                                  {formatDisplayCell(row, col)}
+                                </button>
+                              ) : (
+                                formatDisplayCell(row, col)
+                              )}
+                            </td>
+                          ))}
+                          <td className="failed-idoc-action-cell">
+                            <AiSearchLink onClick={() => handleAiSearchClick(row)} />
+                          </td>
+                        </tr>
+                        {isExpanded && (
+                          <tr className="job-child-row">
+                            <td colSpan={totalColumns}>
+                              <div className="job-child-table-wrap">
+                                <div className="job-child-table-heading">
+                                  <span className="job-child-table-kicker">Process chain</span>
+                                  <span className="job-child-table-title">{getJobName(row)}</span>
+                                </div>
+                                <table className="process-chain-table job-child-table">
+                                  <thead>
+                                    <tr>
+                                      <th scope="col" className="process-chain-sno-th">Sno</th>
+                                      <th scope="col">Program name</th>
+                                      <th scope="col">Frequency</th>
+                                      <th scope="col">Status</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {childRows.map((child, childIndex) => (
+                                      <tr
+                                        key={`${child.programName}-${child.status}-${childIndex}`}
+                                        className={child.status === 'Failed' ? 'job-child-row--failed' : ''}
+                                      >
+                                        <td className="process-chain-sno-cell">{childIndex + 1}</td>
+                                        <td className="process-chain-job-cell">{child.programName}</td>
+                                        <td className="process-chain-frequency-cell">{child.frequency || 'Daily'}</td>
+                                        <td className="process-chain-status-cell">
+                                          <span className={`job-child-status ${childStatusClass(child.status)}`}>
+                                            {child.status}
+                                          </span>
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
                     );
                   })
                 )}
@@ -644,15 +723,6 @@ const BackgroundJobMonitoring = () => {
         />
       )}
 
-      <ProcessChainModal
-        isOpen={isProcessChainOpen}
-        onClose={() => {
-          setIsProcessChainOpen(false);
-          setProcessChainRow(null);
-        }}
-        jobRow={processChainRow}
-        allRows={data}
-      />
     </div>
   );
 };

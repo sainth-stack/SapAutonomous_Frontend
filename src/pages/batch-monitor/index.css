@@ -131,6 +131,135 @@
     background: #fff5f5;
 }
 
+.job-monitor-table tbody tr.row-failed,
+.job-monitor-table tbody tr.row-failed:hover,
+.job-monitor-table tbody tr.row-failed > td,
+.job-monitor-table tbody tr.row-failed:hover > td {
+    background: #fecaca;
+}
+
+.job-expand-th,
+.job-expand-cell {
+    width: 40px;
+    text-align: center;
+    padding-left: 6px;
+    padding-right: 6px;
+    vertical-align: middle;
+}
+
+.job-expand-btn {
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #e2e8f0;
+    background: #fff;
+    color: #2d3748;
+    cursor: pointer;
+    border-radius: 6px;
+    padding: 0;
+}
+
+.job-expand-icon {
+    width: 12px;
+    height: 12px;
+    display: block;
+}
+
+.job-expand-btn:hover,
+.job-expand-btn--open {
+    background: #f7fafc;
+    border-color: #e2e8f0;
+    color: #2d3748;
+}
+
+.job-expand-btn:focus-visible {
+    outline: 2px solid #667eea;
+    outline-offset: 1px;
+}
+
+.job-expand-btn--open .job-expand-icon {
+    transform: rotate(90deg);
+}
+
+.job-child-row > td,
+.job-child-row:hover > td {
+    background: #fff;
+    padding: 8px 12px 12px 70px;
+}
+
+.job-child-table-wrap {
+    max-width: 640px;
+    margin-left: 16px;
+}
+
+.job-child-table-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0 0 8px;
+}
+
+.job-child-table-kicker,
+.job-child-table-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #2d3748;
+}
+
+.job-child-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.job-monitor-table .job-child-table th,
+.job-monitor-table .job-child-table td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid #e2e8f0;
+    background: transparent;
+}
+
+.job-monitor-table .job-child-table th {
+    background: #f7fafc;
+    font-weight: 600;
+    color: #2d3748;
+}
+
+.job-child-table tbody tr:hover {
+    background: #f7fafc;
+}
+
+.job-monitor-table .job-child-table tbody tr.job-child-row--failed,
+.job-monitor-table .job-child-table tbody tr.job-child-row--failed:hover,
+.job-monitor-table .job-child-table tbody tr.job-child-row--failed td,
+.job-monitor-table .job-child-table tbody tr.job-child-row--failed:hover td {
+    background: #fecaca;
+}
+
+.job-child-status {
+    font-weight: 600;
+}
+
+.job-child-status--success {
+    color: #15803d;
+}
+
+.job-child-status--failure {
+    color: #dc2626;
+}
+
+.job-child-status--start {
+    color: #1d4ed8;
+}
+
+.job-child-status--running {
+    color: #b45309;
+}
+
 .empty-cell {
     text-align: center;
     color: #718096;
